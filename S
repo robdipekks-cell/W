@@ -1,0 +1,485 @@
+-- Wait for the game to fully load
+repeat task.wait() until game:IsLoaded()
+
+local OrionLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/jensonhirst/Orion/main/source"))()
+
+local Window = OrionLib:MakeWindow({
+    Name = "Marshall Control",
+    HidePremium = false,
+    SaveConfig = false
+})
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local Player = Players.LocalPlayer
+local leaderstats = Player:WaitForChild("leaderstats")
+local countryName = leaderstats:WaitForChild("Country").Value
+local Country = ReplicatedStorage:WaitForChild("Countries"):WaitForChild(countryName)
+
+-- === MAIN TAB ===
+local MainTab = Window:MakeTab({
+    Name = "Main",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+local function setupAutoSell(name)
+    local toggle = false
+    MainTab:AddToggle({
+        Name = "Auto Sell " .. name,
+        Default = false,
+        Callback = function(Value)
+            toggle = Value
+            if toggle then
+                task.spawn(function()
+                    while toggle do
+                        ReplicatedStorage:WaitForChild("SellWeapon"):FireServer(Country, name, "true true")
+                        task.wait()
+                    end
+                end)
+            end
+        end
+    })
+end
+
+setupAutoSell("Assault Rifle")
+setupAutoSell("Pistol")
+
+-- === LAWS TAB ===
+local LawsTab = Window:MakeTab({
+    Name = "Laws",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+local function addLawToggle(tab, name)
+    local state = false
+    tab:AddToggle({
+        Name = name .. " Law",
+        Default = false,
+        Callback = function(Value)
+            state = Value
+            if state then
+                task.spawn(function()
+                    local remote = ReplicatedStorage:WaitForChild("PoliticalDecision")
+                    while state do
+                        if remote:IsA("RemoteFunction") then
+                            pcall(function()
+                                remote:InvokeServer(Country, name)
+                            end)
+                        else
+                            remote:FireServer(Country, name)
+                        end
+                        task.wait()
+                    end
+                end)
+            end
+        end
+    })
+end
+
+for _, law in ipairs({ "Family", "Research", "Construction", "Recruitment" }) do
+    addLawToggle(LawsTab, law)
+end
+
+-- === UPGRADES TAB ===
+local UpgradesTab = Window:MakeTab({
+    Name = "Upgrades",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+local function addUpgradeToggle(tab, upgradeName)
+    local loop = false
+    tab:AddToggle({
+        Name = upgradeName .. "1 - " .. upgradeName .. "100",
+        Default = false,
+        Callback = function(Value)
+            loop = Value
+            if loop then
+                task.spawn(function()
+                    while loop do
+                        for i = 1, 100 do
+                            if not loop then break end
+                            ReplicatedStorage:WaitForChild("ResearchTech"):FireServer(Country, upgradeName .. i)
+                            task.wait()
+                        end
+                    end
+                end)
+            end
+        end
+    })
+end
+
+addUpgradeToggle(UpgradesTab, "Damage")
+addUpgradeToggle(UpgradesTab, "Money")
+
+-- === BUILDINGS TAB ===
+local BuildingsTab = Window:MakeTab({
+    Name = "Buildings",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+local function autoBuildToggle(name)
+    local toggle = false
+    BuildingsTab:AddToggle({
+        Name = "Auto Build " .. name,
+        Default = false,
+        Callback = function(Value)
+            toggle = Value
+            if toggle then
+                task.spawn(function()
+                    while toggle do
+                        local land = workspace:WaitForChild("Map"):WaitForChild(countryName):FindFirstChild("Part")
+                        local menu = Player:WaitForChild("PlayerGui"):WaitForChild("LandSelection")
+                            :WaitForChild("LandFrame"):WaitForChild("BuildMenu"):FindFirstChild(name)
+                        if land and menu then
+                            ReplicatedStorage:WaitForChild("BuyBuilding"):FireServer(land, menu, true)
+                        end
+                        task.wait()
+                    end
+                end)
+            end
+        end
+    })
+end
+
+autoBuildToggle("Pistol Factory")
+autoBuildToggle("Rifle Factory")
+
+local AutoBuildBunkers = false
+BuildingsTab:AddToggle({
+    Name = "Auto Build Bunkers (All Parts)",
+    Default = false,
+    Callback = function(Value)
+        AutoBuildBunkers = Value
+        if AutoBuildBunkers then
+            task.spawn(function()
+                while AutoBuildBunkers do
+                    local map = workspace:WaitForChild("Map"):WaitForChild(countryName)
+                    local bunker = Player:WaitForChild("PlayerGui"):WaitForChild("LandSelection")
+                        :WaitForChild("LandFrame"):WaitForChild("BuildMenu"):FindFirstChild("Bunker")
+                    if map and bunker then
+                        for _, p in ipairs(map:GetDescendants()) do
+                            if not AutoBuildBunkers then break end
+                            if p:IsA("BasePart") and p.Name == "Part" then
+                                ReplicatedStorage:WaitForChild("BuyBuilding"):FireServer(p, bunker, false)
+                                task.wait()
+                            end
+                        end
+                    end
+                    task.wait()
+                end
+            end)
+        end
+    end
+})
+
+local AutoBuildOilRig = false
+BuildingsTab:AddToggle({
+    Name = "Auto Build Oil Rigs (All Parts)",
+    Default = false,
+    Callback = function(Value)
+        AutoBuildOilRig = Value
+        if AutoBuildOilRig then
+            task.spawn(function()
+                while AutoBuildOilRig do
+                    local map = workspace:WaitForChild("Map"):WaitForChild(countryName)
+                    local oilRig = Player:WaitForChild("PlayerGui"):WaitForChild("LandSelection")
+                        :WaitForChild("LandFrame"):WaitForChild("BuildMenu"):FindFirstChild("Oil Rig")
+                    if map and oilRig then
+                        for _, p in ipairs(map:GetDescendants()) do
+                            if not AutoBuildOilRig then break end
+                            if p:IsA("BasePart") and p.Name == "Part" then
+                                ReplicatedStorage:WaitForChild("BuyBuilding"):FireServer(p, oilRig, false)
+                                task.wait()
+                            end
+                        end
+                    end
+                    task.wait()
+                end
+            end)
+        end
+    end
+})
+
+-- === DRAFT TAB ===
+local DraftTab = Window:MakeTab({
+    Name = "Draft",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+-- Textbox draft function (youngest first)
+local function draftByType(label, unitName, minAge, maxAge)
+    DraftTab:AddTextbox({
+        Name = label,
+        Default = "5",
+        TextDisappear = false,
+        Callback = function(Value)
+            local amount = tonumber(Value)
+            if not amount then return end
+
+            task.spawn(function()
+                local folder = workspace:WaitForChild("Citizens"):FindFirstChild(countryName)
+                if not folder then return end
+
+                -- Gather eligible units
+                local units = {}
+                for _, unit in ipairs(folder:GetChildren()) do
+                    local age = unit:FindFirstChild("Age") and unit.Age.Value or 0
+                    if unit.Name == unitName and
+                       (not minAge or age >= minAge) and
+                       (not maxAge or age <= maxAge) then
+                        table.insert(units, {unit = unit, age = age})
+                    end
+                end
+
+                -- Sort by age ascending (youngest first)
+                table.sort(units, function(a, b) return a.age < b.age end)
+
+                -- Draft the first N units
+                for i = 1, math.min(amount, #units) do
+                    ReplicatedStorage:WaitForChild("DraftCitizen"):FireServer(units[i].unit, Country)
+                end
+            end)
+        end
+    })
+end
+
+-- Add Textbox draft options
+draftByType("Soldiers to Citizens", "Soldier")
+draftByType("Citizens to Soldiers", "Citizen")
+draftByType("Children to Citizens", "Child")
+draftByType("Citizens to Soldiers (50+)", "Citizen", 50, nil)
+draftByType("Soldiers to Citizens (≤50)", "Soldier", nil, 50)
+
+-- Loop draft function (youngest first)
+local function loopDraftToggle(name, fromType, ageCondition)
+    local active = false
+    DraftTab:AddToggle({
+        Name = name,
+        Default = false,
+        Callback = function(Value)
+            active = Value
+            if active then
+                task.spawn(function()
+                    while active do
+                        local folder = workspace:WaitForChild("Citizens"):FindFirstChild(countryName)
+                        if folder then
+                            local units = {}
+                            for _, unit in ipairs(folder:GetChildren()) do
+                                local age = unit:FindFirstChild("Age") and unit.Age.Value or 0
+                                if unit.Name == fromType and ageCondition(age) then
+                                    table.insert(units, {unit = unit, age = age})
+                                end
+                            end
+
+                            -- Sort by age ascending
+                            table.sort(units, function(a, b) return a.age < b.age end)
+
+                            -- Draft the first eligible unit
+                            if #units > 0 then
+                                ReplicatedStorage:WaitForChild("DraftCitizen"):FireServer(units[1].unit, Country)
+                            end
+                        end
+                        task.wait()
+                    end
+                end)
+            end
+        end
+    })
+end
+
+-- Add loop draft toggles
+loopDraftToggle("Loop: Soldiers to Citizens (≤50)", "Soldier", function(age) return age <= 50 end)
+loopDraftToggle("Loop: Citizens to Soldiers (≥50)", "Citizen", function(age) return age >= 50 end)
+loopDraftToggle("Loop: Soldiers to Citizens (All Ages)", "Soldier", function(age) return true end)
+
+
+-- === MOVE TAB ===
+local MoveTab = Window:MakeTab({
+    Name = "Move",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+local function moveUnits(unitType, amount)
+    local citizensFolder = workspace:WaitForChild("Citizens"):FindFirstChild(countryName)
+    if not citizensFolder then return end
+
+    local count = 0
+    for _, unit in ipairs(citizensFolder:GetChildren()) do
+        if unit.Name == unitType then
+            local args = { unit, Country }
+            ReplicatedStorage:WaitForChild("MoveOrder"):FireServer(unpack(args))
+            count += 1
+            if count >= amount then break end
+        end
+    end
+end
+
+MoveTab:AddTextbox({
+    Name = "Move X Citizens",
+    Default = "5",
+    TextDisappear = false,
+    Callback = function(Value)
+        local amount = tonumber(Value)
+        if amount then
+            moveUnits("Citizen", amount)
+        end
+    end
+})
+
+MoveTab:AddTextbox({
+    Name = "Move X Soldiers",
+    Default = "5",
+    TextDisappear = false,
+    Callback = function(Value)
+        local amount = tonumber(Value)
+        if amount then
+            moveUnits("Soldier", amount)
+        end
+    end
+})
+
+local loopActive = false
+local loopClosestActive = false
+local loopDelay = 0.5 -- default delay
+local soldierIndex = 1 -- for cycling
+
+-- Shared speed control
+MoveTab:AddTextbox({
+    Name = "Set Soldier Loop Delay (sec)",
+    Default = "0.5",
+    TextDisappear = false,
+    Callback = function(Value)
+        local num = tonumber(Value)
+        if num and num > 0 then
+            loopDelay = num
+        end
+    end
+})
+
+-- Loop all soldiers (cycling)
+MoveTab:AddToggle({
+    Name = "Loop Move Soldiers (All)",
+    Default = false,
+    Callback = function(Value)
+        loopActive = Value
+        if loopActive then
+            task.spawn(function()
+                while loopActive do
+                    local citizensFolder = workspace:WaitForChild("Citizens"):FindFirstChild(countryName)
+                    if not citizensFolder then break end
+
+                    local soldiers = {}
+                    for _, unit in ipairs(citizensFolder:GetChildren()) do
+                        if unit.Name == "Soldier" then
+                            table.insert(soldiers, unit)
+                        end
+                    end
+
+                    if #soldiers > 0 then
+                        if soldierIndex > #soldiers then
+                            soldierIndex = 1
+                        end
+
+                        local soldier = soldiers[soldierIndex]
+                        if soldier then
+                            ReplicatedStorage.MoveOrder:FireServer(soldier, Country)
+                        end
+
+                        soldierIndex += 1
+                    end
+
+                    task.wait(loopDelay)
+                end
+            end)
+        end
+    end
+})
+
+-- Loop closest soldier
+MoveTab:AddToggle({
+    Name = "Loop Move Soldiers (Closest)",
+    Default = false,
+    Callback = function(Value)
+        loopClosestActive = Value
+        if loopClosestActive then
+            task.spawn(function()
+                while loopClosestActive do
+                    local closest = getClosestSoldier()
+                    if closest then
+                        ReplicatedStorage.MoveOrder:FireServer(closest, Country)
+                    end
+                    task.wait(loopDelay)
+                end
+            end)
+        end
+    end
+})
+
+-- One Soldier per click (cycling)
+MoveTab:AddButton({
+    Name = "Move 1 Soldier (Cycle)",
+    Callback = function()
+        local citizensFolder = workspace:WaitForChild("Citizens"):FindFirstChild(countryName)
+        if not citizensFolder then return end
+
+        local soldiers = {}
+        for _, unit in ipairs(citizensFolder:GetChildren()) do
+            if unit.Name == "Soldier" then
+                table.insert(soldiers, unit)
+            end
+        end
+
+        if #soldiers == 0 then return end
+
+        if soldierIndex > #soldiers then
+            soldierIndex = 1
+        end
+
+        local soldier = soldiers[soldierIndex]
+        if soldier then
+            ReplicatedStorage.MoveOrder:FireServer(soldier, Country)
+        end
+
+        soldierIndex += 1
+    end
+})
+
+-- === CHANGE TAB ===
+local ChangeTab = Window:MakeTab({
+    Name = "Change",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+local function createChangeLawBox(tab, label, lawType)
+    tab:AddTextbox({
+        Name = label .. " (Enter a number)",
+        Default = "0",
+        TextDisappear = false,
+        Callback = function(Value)
+            local number = tonumber(Value)
+            if number == nil then return end
+
+            local args = {
+                ReplicatedStorage:WaitForChild("Countries"):WaitForChild(countryName),
+                number,
+                "Very Low Budget",
+                lawType
+            }
+            ReplicatedStorage:WaitForChild("ChangeLaw"):FireServer(unpack(args))
+        end
+    })
+end
+
+createChangeLawBox(ChangeTab, "Set Conscription Law", "Conscription")
+createChangeLawBox(ChangeTab, "Set Political Law", "PoliticalLaw")
+createChangeLawBox(ChangeTab, "Set Economic Law", "EconomicLaw")
+
+-- === INIT UI ===
+OrionLib:Init()
